@@ -1,0 +1,343 @@
+package com.blooddonor.app.data.remote
+
+import com.blooddonor.app.config.AppConfig
+import com.blooddonor.app.data.model.AuditLog
+import com.blooddonor.app.data.model.DonationRecord
+import com.blooddonor.app.data.model.Donor
+import com.blooddonor.app.data.model.DonorStatus
+import com.blooddonor.app.data.model.EmergencyRequest
+import com.blooddonor.app.data.model.RequestStatus
+import com.blooddonor.app.data.model.UrgencyLevel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
+
+data class CloudSyncBundle(
+    val donors: List<Donor>,
+    val donations: List<DonationRecord>,
+    val emergencyRequests: List<EmergencyRequest>,
+    val auditLogs: List<AuditLog>
+)
+
+/**
+ * Full 2-way PostgREST client for Supabase Cloud Database synchronization.
+ * Works directly with Supabase Publishable Keys (`sb_publishable_...`) and legacy JWT anon keys.
+ */
+class SupabaseApiClient {
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+    private fun baseUrl(): String = AppConfig.CLOUD_ENDPOINT_URL.trimEnd('/')
+
+    private fun authHeaders(builder: Request.Builder, prefer: String = "return=representation"): Request.Builder {
+        builder
+            .addHeader("apikey", AppConfig.CLOUD_PUBLIC_TOKEN)
+            .addHeader("Content-Type", "application/json")
+            .addHeader("Prefer", prefer)
+        if (AppConfig.CLOUD_PUBLIC_TOKEN.startsWith("eyJ")) {
+            builder.addHeader("Authorization", "Bearer ${AppConfig.CLOUD_PUBLIC_TOKEN}")
+        }
+        return builder
+    }
+
+    suspend fun fetchAllCloudData(): Result<CloudSyncBundle> = withContext(Dispatchers.IO) {
+        if (!AppConfig.isCloudConfigured) {
+            return@withContext Result.failure(IllegalStateException("Cloud not configured"))
+        }
+        runCatching {
+            val donors = fetchDonorsInternal()
+            val donations = fetchDonationsInternal(donors)
+            val emergencies = fetchEmergenciesInternal()
+            val logs = fetchAuditLogsInternal()
+            CloudSyncBundle(donors, donations, emergencies, logs)
+        }
+    }
+
+    private fun fetchDonorsInternal(): List<Donor> {
+        val request = authHeaders(
+            Request.Builder()
+                .url("${baseUrl()}/rest/v1/donors?is_deleted=eq.false&order=created_at.desc")
+                .get()
+        ).build()
+
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error("Donors HTTP ${response.code}")
+            val arr: JsonArray = json.parseToJsonElement(response.body?.string().orEmpty()).jsonArray
+            return arr.map { el ->
+                val o: JsonObject = el.jsonObject
+                Donor(
+                    id = o["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    fullName = o["full_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    age = o["age"]?.jsonPrimitive?.intOrNull ?: 20,
+                    gender = o["gender"]?.jsonPrimitive?.contentOrNull ?: "ကျား",
+                    bloodGroup = o["blood_group"]?.jsonPrimitive?.contentOrNull ?: "O+",
+                    phone = o["phone"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    township = o["township"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    address = o["address"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    weightLbs = o["weight_lbs"]?.jsonPrimitive?.intOrNull ?: 120,
+                    lastDonationDate = o["last_donation_date"]?.jsonPrimitive?.contentOrNull,
+                    donationCount = o["donation_count"]?.jsonPrimitive?.intOrNull ?: 0,
+                    status = runCatching {
+                        DonorStatus.valueOf(o["status"]?.jsonPrimitive?.contentOrNull ?: "PENDING")
+                    }.getOrDefault(DonorStatus.PENDING),
+                    healthNotes = o["health_notes"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    consentAccepted = o["consent_accepted"]?.jsonPrimitive?.contentOrNull == "true",
+                    registeredVia = o["registered_via"]?.jsonPrimitive?.contentOrNull ?: "WEB_LINK",
+                    registeredAt = o["created_at"]?.jsonPrimitive?.contentOrNull?.take(10).orEmpty()
+                )
+            }
+        }
+    }
+
+    private fun fetchDonationsInternal(donors: List<Donor>): List<DonationRecord> {
+        val donorMap = donors.associateBy { it.id }
+        val request = authHeaders(
+            Request.Builder()
+                .url("${baseUrl()}/rest/v1/donation_history?order=donation_date.desc")
+                .get()
+        ).build()
+
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return emptyList()
+            val arr = json.parseToJsonElement(response.body?.string().orEmpty()).jsonArray
+            return arr.map { el ->
+                val o = el.jsonObject
+                val dId = o["donor_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val donor = donorMap[dId]
+                DonationRecord(
+                    id = o["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    donorId = dId,
+                    donorName = donor?.fullName ?: "သွေးလှူရှင်",
+                    bloodGroup = donor?.bloodGroup ?: "-",
+                    donationDate = o["donation_date"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    hospitalName = o["hospital_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    location = o["location"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    units = o["units"]?.jsonPrimitive?.intOrNull ?: 1,
+                    notes = o["notes"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    recordedBy = o["recorded_by_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                )
+            }
+        }
+    }
+
+    private fun fetchEmergenciesInternal(): List<EmergencyRequest> {
+        val request = authHeaders(
+            Request.Builder()
+                .url("${baseUrl()}/rest/v1/emergency_requests?order=created_at.desc")
+                .get()
+        ).build()
+
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return emptyList()
+            val arr = json.parseToJsonElement(response.body?.string().orEmpty()).jsonArray
+            return arr.map { el ->
+                val o = el.jsonObject
+                val assigned = runCatching {
+                    o["assigned_donor_ids"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
+                }.getOrDefault(emptyList())
+                EmergencyRequest(
+                    id = o["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    bloodGroup = o["blood_group"]?.jsonPrimitive?.contentOrNull ?: "O+",
+                    unitsNeeded = o["units_needed"]?.jsonPrimitive?.intOrNull ?: 1,
+                    unitsFulfilled = o["units_fulfilled"]?.jsonPrimitive?.intOrNull ?: 0,
+                    hospitalName = o["hospital_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    neededBy = o["needed_by"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    patientName = o["patient_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    contactPhone = o["contact_phone"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    urgency = runCatching {
+                        UrgencyLevel.valueOf(o["urgency"]?.jsonPrimitive?.contentOrNull ?: "HIGH")
+                    }.getOrDefault(UrgencyLevel.HIGH),
+                    status = runCatching {
+                        RequestStatus.valueOf(o["status"]?.jsonPrimitive?.contentOrNull ?: "OPEN")
+                    }.getOrDefault(RequestStatus.OPEN),
+                    notes = o["notes"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    assignedDonorIds = assigned,
+                    createdBy = o["created_by_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    createdAt = o["created_at"]?.jsonPrimitive?.contentOrNull?.take(16)?.replace("T", " ").orEmpty()
+                )
+            }
+        }
+    }
+
+    private fun fetchAuditLogsInternal(): List<AuditLog> {
+        val request = authHeaders(
+            Request.Builder()
+                .url("${baseUrl()}/rest/v1/audit_logs?order=created_at.desc&limit=50")
+                .get()
+        ).build()
+
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return emptyList()
+            val arr = json.parseToJsonElement(response.body?.string().orEmpty()).jsonArray
+            return arr.map { el ->
+                val o = el.jsonObject
+                AuditLog(
+                    id = o["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    adminName = o["admin_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    adminRole = o["admin_role"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    action = o["action"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    targetType = o["target_type"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    targetName = o["target_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    details = o["details"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    timestamp = o["created_at"]?.jsonPrimitive?.contentOrNull?.take(16)?.replace("T", " ").orEmpty()
+                )
+            }
+        }
+    }
+
+    suspend fun upsertDonor(donor: Donor): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!AppConfig.isCloudConfigured) return@withContext Result.success(Unit)
+        runCatching {
+            val isUuid = donor.id.matches(Regex("^[0-9a-fA-F-]{36}$"))
+            val payload = buildJsonObject {
+                if (isUuid) put("id", donor.id)
+                put("full_name", donor.fullName)
+                put("age", donor.age)
+                put("gender", donor.gender)
+                put("blood_group", donor.bloodGroup)
+                put("phone", donor.phone)
+                put("township", donor.township)
+                put("address", donor.address)
+                put("weight_lbs", donor.weightLbs)
+                if (donor.lastDonationDate != null) put("last_donation_date", donor.lastDonationDate)
+                put("donation_count", donor.donationCount)
+                put("status", donor.status.name)
+                put("health_notes", donor.healthNotes)
+                put("consent_accepted", donor.consentAccepted)
+                put("registered_via", donor.registeredVia)
+            }.toString()
+
+            val request = authHeaders(
+                Request.Builder()
+                    .url("${baseUrl()}/rest/v1/donors")
+                    .post(payload.toRequestBody(jsonMediaType)),
+                prefer = "resolution=merge-duplicates,return=minimal"
+            ).build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("Upsert donor HTTP ${response.code}")
+            }
+        }
+    }
+
+    suspend fun softDeleteDonor(donorId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!AppConfig.isCloudConfigured || !donorId.matches(Regex("^[0-9a-fA-F-]{36}$"))) {
+            return@withContext Result.success(Unit)
+        }
+        runCatching {
+            val payload = buildJsonObject { put("is_deleted", true) }.toString()
+            val request = authHeaders(
+                Request.Builder()
+                    .url("${baseUrl()}/rest/v1/donors?id=eq.$donorId")
+                    .patch(payload.toRequestBody(jsonMediaType)),
+                prefer = "return=minimal"
+            ).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("Delete donor HTTP ${response.code}")
+            }
+        }
+    }
+
+    suspend fun insertDonation(record: DonationRecord): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!AppConfig.isCloudConfigured || !record.donorId.matches(Regex("^[0-9a-fA-F-]{36}$"))) {
+            return@withContext Result.success(Unit)
+        }
+        runCatching {
+            val payload = buildJsonObject {
+                put("donor_id", record.donorId)
+                put("donation_date", record.donationDate)
+                put("hospital_name", record.hospitalName)
+                put("location", record.location)
+                put("units", record.units)
+                put("notes", record.notes)
+                put("recorded_by_name", record.recordedBy)
+            }.toString()
+            val request = authHeaders(
+                Request.Builder()
+                    .url("${baseUrl()}/rest/v1/donation_history")
+                    .post(payload.toRequestBody(jsonMediaType)),
+                prefer = "return=minimal"
+            ).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("Insert donation HTTP ${response.code}")
+            }
+        }
+    }
+
+    suspend fun upsertEmergencyRequest(req: EmergencyRequest): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!AppConfig.isCloudConfigured) return@withContext Result.success(Unit)
+        runCatching {
+            val isUuid = req.id.matches(Regex("^[0-9a-fA-F-]{36}$"))
+            val payload = buildJsonObject {
+                if (isUuid) put("id", req.id)
+                put("blood_group", req.bloodGroup)
+                put("units_needed", req.unitsNeeded)
+                put("units_fulfilled", req.unitsFulfilled)
+                put("hospital_name", req.hospitalName)
+                put("needed_by", req.neededBy)
+                put("patient_name", req.patientName)
+                put("contact_phone", req.contactPhone)
+                put("urgency", req.urgency.name)
+                put("status", req.status.name)
+                put("notes", req.notes)
+                put("assigned_donor_ids", buildJsonArray {
+                    req.assignedDonorIds.filter { it.matches(Regex("^[0-9a-fA-F-]{36}$")) }.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) }
+                })
+                put("created_by_name", req.createdBy)
+            }.toString()
+            val request = authHeaders(
+                Request.Builder()
+                    .url("${baseUrl()}/rest/v1/emergency_requests")
+                    .post(payload.toRequestBody(jsonMediaType)),
+                prefer = "resolution=merge-duplicates,return=minimal"
+            ).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("Upsert emergency HTTP ${response.code}")
+            }
+        }
+    }
+
+    suspend fun insertAuditLog(log: AuditLog): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!AppConfig.isCloudConfigured) return@withContext Result.success(Unit)
+        runCatching {
+            val payload = buildJsonObject {
+                put("admin_name", log.adminName)
+                put("admin_role", log.adminRole)
+                put("action", log.action)
+                put("target_type", log.targetType)
+                put("target_name", log.targetName)
+                put("details", log.details)
+            }.toString()
+            val request = authHeaders(
+                Request.Builder()
+                    .url("${baseUrl()}/rest/v1/audit_logs")
+                    .post(payload.toRequestBody(jsonMediaType)),
+                prefer = "return=minimal"
+            ).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("Insert audit HTTP ${response.code}")
+            }
+        }
+    }
+}
