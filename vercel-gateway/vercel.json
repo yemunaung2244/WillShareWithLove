@@ -1,0 +1,44 @@
+{
+  "framework": null,
+  "rewrites": [
+    {
+      "source": "/auth/:path*",
+      "destination": "https://jmumudxjghkmwemihlox.supabase.co/auth/:path*"
+    },
+    {
+      "source": "/rest/:path*",
+      "destination": "https://jmumudxjghkmwemihlox.supabase.co/rest/:path*"
+    },
+    {
+      "source": "/functions/:path*",
+      "destination": "https://jmumudxjghkmwemihlox.supabase.co/functions/:path*"
+    },
+    {
+      "source": "/storage/:path*",
+      "destination": "https://jmumudxjghkmwemihlox.supabase.co/storage/:path*"
+    },
+    {
+      "source": "/graphql/:path*",
+      "destination": "https://jmumudxjghkmwemihlox.supabase.co/graphql/:path*"
+    },
+    {
+      "source": "/realtime/:path*",
+      "destination": "https://jmumudxjghkmwemihlox.supabase.co/realtime/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "0"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    }
+  ]
+}

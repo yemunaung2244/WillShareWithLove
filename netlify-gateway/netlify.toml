@@ -1,0 +1,38 @@
+[build]
+  publish = "netlify-public"
+
+[[redirects]]
+  from = "/auth/*"
+  to = "https://jmumudxjghkmwemihlox.supabase.co/auth/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/rest/*"
+  to = "https://jmumudxjghkmwemihlox.supabase.co/rest/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/functions/*"
+  to = "https://jmumudxjghkmwemihlox.supabase.co/functions/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/storage/*"
+  to = "https://jmumudxjghkmwemihlox.supabase.co/storage/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/realtime/*"
+  to = "https://jmumudxjghkmwemihlox.supabase.co/realtime/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/graphql/*"
+  to = "https://jmumudxjghkmwemihlox.supabase.co/graphql/:splat"
+  status = 200
+  force = true
