@@ -20,7 +20,7 @@ class BloodDonorRepository(private val context: Context) {
         ignoreUnknownKeys = true
         prettyPrint = false
     }
-    private val stateFile = File(context.filesDir, "willsharewithlove_state_v3.json")
+    private val stateFile = File(context.filesDir, "willsharewithlove_state_v4.json")
     private val cloudClient = SupabaseApiClient()
 
     fun loadLocalState(): AppBackupSnapshot {

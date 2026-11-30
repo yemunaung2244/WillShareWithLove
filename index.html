@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ချစ်ခြင်းများဖြင့် မျှဝေကြမယ် အစီအစဉ် — WillShareWithLove</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="page-wrapper">
+    <header class="hero-card">
+      <div class="drop-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+        </svg>
+      </div>
+      <h1 id="orgNameTitle">ချစ်ခြင်းများဖြင့် မျှဝေကြမယ် အစီအစဉ်</h1>
+      <p class="subtitle">WillShareWithLove — သွေးလှူရှင် စာရင်းပေးသွင်းခြင်း</p>
+      <div class="badge-row">
+        <span class="pill">လုံခြုံစိတ်ချရသည်</span>
+        <span class="pill">Admin ထံ အလိုအလျောက်ပေးပို့မည်</span>
+      </div>
+    </header>
+
+    <section class="form-card" id="formSection">
+      <form id="donorForm" novalidate>
+        <div class="section-title">၁။ ကိုယ်ရေးအချက်အလက်များ</div>
+
+        <div class="field">
+          <label for="fullName">အမည်အပြည့်အစုံ <span class="req">*</span></label>
+          <input type="text" id="fullName" name="fullName" placeholder="ဥပမာ - ကိုအောင်မြတ်သူ" required />
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="age">အသက် (၁၈ - ၆၅ နှစ်) <span class="req">*</span></label>
+            <input type="number" id="age" name="age" min="18" max="65" placeholder="၂၅" required />
+          </div>
+          <div class="field">
+            <label for="weightLbs">ကိုယ်အလေးချိန် (ပေါင်)</label>
+            <input type="number" id="weightLbs" name="weightLbs" min="85" max="350" placeholder="၁၂၅" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>ကျား / မ <span class="req">*</span></label>
+          <div class="choice-row" id="genderGroup">
+            <button type="button" class="choice-chip active" data-gender="ကျား">ကျား</button>
+            <button type="button" class="choice-chip" data-gender="မ">မ</button>
+            <button type="button" class="choice-chip" data-gender="အခြား">အခြား</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>သွေးအုပ်စု ရွေးချယ်ပါ <span class="req">*</span></label>
+          <div class="blood-grid" id="bloodGroupGrid">
+            <button type="button" class="blood-chip" data-bg="A+">A+</button>
+            <button type="button" class="blood-chip" data-bg="A-">A-</button>
+            <button type="button" class="blood-chip" data-bg="B+">B+</button>
+            <button type="button" class="blood-chip" data-bg="B-">B-</button>
+            <button type="button" class="blood-chip" data-bg="AB+">AB+</button>
+            <button type="button" class="blood-chip" data-bg="AB-">AB-</button>
+            <button type="button" class="blood-chip active" data-bg="O+">O+</button>
+            <button type="button" class="blood-chip" data-bg="O-">O-</button>
+          </div>
+        </div>
+
+        <div class="section-title">၂။ ဆက်သွယ်ရန်နှင့် နေရပ်လိပ်စာ</div>
+
+        <div class="field">
+          <label for="phone">ဖုန်းနံပါတ် <span class="req">*</span></label>
+          <input type="tel" id="phone" name="phone" placeholder="09-xxxxxxxxx" required />
+        </div>
+
+        <div class="field">
+          <label for="township">မြို့နယ် / နေရပ်ဒေသ <span class="req">*</span></label>
+          <input type="text" id="township" name="township" placeholder="ဥပမာ - ကမာရွတ်မြို့နယ်" required />
+        </div>
+
+        <div class="field">
+          <label for="address">နေရပ်လိပ်စာ အပြည့်အစုံ <span class="req">*</span></label>
+          <textarea id="address" name="address" rows="2" placeholder="လမ်းအမည်၊ ရပ်ကွက်၊ မြို့နယ်" required></textarea>
+        </div>
+
+        <div class="section-title">၃။ သွေးလှူဒါန်းမှု မှတ်တမ်း</div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="lastDonationDate">နောက်ဆုံးသွေးလှူခဲ့သည့် ရက်စွဲ</label>
+            <input type="date" id="lastDonationDate" name="lastDonationDate" />
+          </div>
+          <div class="field">
+            <label for="donationCount">သွေးလှူခဲ့သည့် အကြိမ်ရေ</label>
+            <input type="number" id="donationCount" name="donationCount" min="0" max="200" value="0" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="healthNotes">အခြားမှတ်ချက် (ရှိပါက)</label>
+          <textarea id="healthNotes" name="healthNotes" rows="2" placeholder="ဥပမာ - ညနေပိုင်း ဖုန်းခေါ်နိုင်ပါသည်"></textarea>
+        </div>
+
+        <div class="consent-box">
+          <label class="checkbox-label">
+            <input type="checkbox" id="consentAccepted" required />
+            <span>
+              ကျွန်ုပ်၏ ကိုယ်ရေးအချက်အလက်များကို သွေးလှူဒါန်းရေး လုပ်ငန်းစဉ်များအတွက် ခွင့်ပြုချက်ရှိသော
+              တာဝန်ရှိသူ (Admin) များမှ သိမ်းဆည်းအသုံးပြုခွင့်ကို သဘောတူပါသည်။ <span class="req">*</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="disclaimer-box">
+          <strong>ဆေးဘက်ဆိုင်ရာ အသိပေးချက် —</strong>
+          သွေးလှူဒါန်းရန် ဆေးဘက်ဆိုင်ရာ သင့်လျော်မှုကို သက်ဆိုင်ရာ ကျန်းမာရေးတာဝန်ရှိသူများ၏
+          စစ်ဆေးအတည်ပြုချက်ဖြင့်သာ သတ်မှတ်ရမည်ဖြစ်ပါသည်။
+        </div>
+
+        <div id="formError" class="error-banner" hidden></div>
+
+        <button type="submit" id="submitBtn" class="submit-btn">
+          စာရင်းပေးသွင်းမည်
+        </button>
+      </form>
+    </section>
+
+    <section class="success-card" id="successSection" hidden>
+      <div class="success-icon">✓</div>
+      <h2>စာရင်းပေးသွင်းမှု အောင်မြင်ပါသည်</h2>
+      <p id="successDetail">
+        သင်၏အချက်အလက်များကို တာဝန်ရှိသူ (Admin) ထံသို့ အလိုအလျောက် ပေးပို့ပြီးဖြစ်ပါသည်။
+        Admin မှ စစ်ဆေးအတည်ပြုပြီးနောက် ပင်မသွေးလှူရှင်စာရင်းတွင် ထည့်သွင်းပေးပါမည်။
+      </p>
+      <div class="status-tag">အခြေအနေ: အဝါရောင် — အတည်ပြုရန် စောင့်ဆိုင်းနေသူ</div>
+      <button type="button" id="registerAnotherBtn" class="secondary-btn">
+        နောက်ထပ် စာရင်းပေးသွင်းမည်
+      </button>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

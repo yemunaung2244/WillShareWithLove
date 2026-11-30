@@ -7,6 +7,13 @@ android-app/build/
 android-app/app/build/
 android-app/local.properties
 android-app/.idea/
+android-app/android/
+android-app/caches/
+android-app/daemon/
+android-app/jdks/
+android-app/kotlin-profile/
+android-app/native/
+android-app/wrapper/
 *.iml
 *.apk
 *.aab
