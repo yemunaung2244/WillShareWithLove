@@ -6,7 +6,7 @@
 
 const WEB_CONFIG = {
   VERCEL_GATEWAY_URL: "https://vercel-gateway-seven-delta.vercel.app",
-  NETLIFY_GATEWAY_URL: "",
+  NETLIFY_GATEWAY_URL: "https://whimsical-liger-be48bb.netlify.app",
   CLOUDFLARE_GATEWAY_URL: "https://willsharewithlove-supabase-gateway.astrok-pro-mobile.workers.dev",
   DIRECT_SUPABASE_URL: "https://jmumudxjghkmwemihlox.supabase.co",
   CLOUD_HEADER: "sb_publishable_Pi2lvpUgXmXRsQTfPc3gHA_owa19Fze",

@@ -3,7 +3,7 @@ package com.blooddonor.app.config
 object AppConfig {
     // Primary + automatic multi-gateway fallback endpoints (tried in order until one connects)
     const val VERCEL_GATEWAY_URL: String = "https://vercel-gateway-seven-delta.vercel.app"
-    const val NETLIFY_GATEWAY_URL: String = ""
+    const val NETLIFY_GATEWAY_URL: String = "https://whimsical-liger-be48bb.netlify.app"
     const val CLOUDFLARE_GATEWAY_URL: String = "https://willsharewithlove-supabase-gateway.astrok-pro-mobile.workers.dev"
     const val DIRECT_SUPABASE_URL: String = "https://jmumudxjghkmwemihlox.supabase.co"
 
