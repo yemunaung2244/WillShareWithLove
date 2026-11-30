@@ -6,7 +6,7 @@
  */
 
 const WEB_CONFIG = {
-  CLOUD_URL: "https://jmumudxjghkmwemihlox.supabase.co",
+  CLOUD_URL: "https://willsharewithlove-supabase-gateway.astrok-pro-mobile.workers.dev",
   CLOUD_HEADER: "sb_publishable_Pi2lvpUgXmXRsQTfPc3gHA_owa19Fze",
 };
 

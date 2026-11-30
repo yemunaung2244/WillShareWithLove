@@ -143,7 +143,11 @@ create table if not exists public.audit_logs (
 
 create index if not exists idx_audit_logs_created on public.audit_logs(created_at desc);
 
--- 3. Row Level Security (Drop old/existing policies safely before recreating)
+-- 3. Table Permissions (GRANT) & Row Level Security
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to anon, authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;
+
 alter table public.org_settings enable row level security;
 alter table public.admin_users enable row level security;
 alter table public.donors enable row level security;

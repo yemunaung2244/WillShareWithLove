@@ -1,7 +1,7 @@
 package com.blooddonor.app.config
 
 object AppConfig {
-    const val CLOUD_ENDPOINT_URL: String = "https://jmumudxjghkmwemihlox.supabase.co"
+    const val CLOUD_ENDPOINT_URL: String = "https://willsharewithlove-supabase-gateway.astrok-pro-mobile.workers.dev"
     const val CLOUD_PUBLIC_TOKEN: String = "sb_publishable_Pi2lvpUgXmXRsQTfPc3gHA_owa19Fze"
 
     const val APP_NAME: String = "WillShareWithLove"
