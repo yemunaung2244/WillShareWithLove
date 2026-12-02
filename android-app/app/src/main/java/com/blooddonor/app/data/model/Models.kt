@@ -104,6 +104,7 @@ enum class UrgencyLevel(val labelMm: String, val colorHex: Long) {
 @Serializable
 data class Donor(
     val id: String,
+    val donorCode: String = "", // BDV-0001, BDV-0002, ...
     val fullName: String,
     val age: Int,
     val gender: String, // "ကျား", "မ", "အခြား"
@@ -204,6 +205,6 @@ object BloodGroups {
 enum class DonationDateFilter(val labelMm: String) {
     ALL("အားလုံး"),
     NEVER_DONATED("မလှူရသေးသူ"),
-    ELIGIBLE_90_DAYS("၃ လကျော် (လှူနိုင်)"),
-    RECENT_90_DAYS("၃ လအတွင်း လှူပြီး")
+    ELIGIBLE_90_DAYS("၁၂၀ ရက်ပြည့် (လှူနိုင်)"),
+    RECENT_90_DAYS("၁၂၀ ရက်မပြည့်သေး")
 }

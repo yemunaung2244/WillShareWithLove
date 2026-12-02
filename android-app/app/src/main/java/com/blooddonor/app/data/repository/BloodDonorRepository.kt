@@ -21,7 +21,18 @@ class BloodDonorRepository(private val context: Context) {
         prettyPrint = false
     }
     private val stateFile = File(context.filesDir, "willsharewithlove_state_v4.json")
+    private val authPrefs = context.getSharedPreferences("willsharewithlove_auth", Context.MODE_PRIVATE)
     private val cloudClient = SupabaseApiClient()
+
+    fun getSavedAdminId(): String? = authPrefs.getString("logged_in_admin_id", null)
+
+    fun saveLoggedInAdminId(adminId: String) {
+        authPrefs.edit().putString("logged_in_admin_id", adminId).apply()
+    }
+
+    fun clearLoggedInAdminId() {
+        authPrefs.edit().remove("logged_in_admin_id").apply()
+    }
 
     fun loadLocalState(): AppBackupSnapshot {
         if (stateFile.exists()) {
@@ -85,6 +96,8 @@ class BloodDonorRepository(private val context: Context) {
             }
         }
 
+        const val DONATION_RECOVERY_DAYS = 120L
+
         /**
          * Returns days elapsed since last donation date (yyyy-MM-dd), or null if never donated.
          */
@@ -97,6 +110,16 @@ class BloodDonorRepository(private val context: Context) {
                 TimeUnit.MILLISECONDS.toDays(diffMs).coerceAtLeast(0)
             }.getOrNull()
         }
+
+        /**
+         * Returns remaining days until 120-day recovery is complete (0 means eligible to donate).
+         */
+        fun remainingRecoveryDays(lastDate: String?): Long {
+            val elapsed = daysSinceDonation(lastDate) ?: return 0L
+            return (DONATION_RECOVERY_DAYS - elapsed).coerceAtLeast(0L)
+        }
+
+        fun isEligibleToDonate(lastDate: String?): Boolean = remainingRecoveryDays(lastDate) == 0L
 
         /**
          * Human-readable elapsed time in Burmese (e.g., "လွန်ခဲ့သော ၄ လ ၁၂ ရက်").

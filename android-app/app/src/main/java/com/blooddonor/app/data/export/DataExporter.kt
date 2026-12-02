@@ -55,11 +55,12 @@ object DataExporter {
         val sb = StringBuilder()
         // UTF-8 BOM for Microsoft Excel
         sb.append('\uFEFF')
-        sb.appendLine("စဉ်,အမည်,အသက်,ကျား/မ,သွေးအုပ်စု,ဖုန်းနံပါတ်,မြို့နယ်,နေရပ်လိပ်စာ,အခြေအနေ,လှူဒါန်းအကြိမ်ရေ,နောက်ဆုံးလှူဒါန်းရက်စွဲ,မှတ်ချက်")
+        sb.appendLine("စဉ်,သွေးလှူရှင် ID,အမည်,အသက်,ကျား/မ,သွေးအုပ်စု,ဖုန်းနံပါတ်,မြို့နယ်,နေရပ်လိပ်စာ,အခြေအနေ,လှူဒါန်းအကြိမ်ရေ,နောက်ဆုံးလှူဒါန်းရက်စွဲ,မှတ်ချက်")
         donors.forEachIndexed { idx, d ->
             sb.appendLine(
                 listOf(
                     (idx + 1).toString(),
+                    escapeCsv(d.donorCode.ifBlank { "-" }),
                     escapeCsv(d.fullName),
                     d.age.toString(),
                     escapeCsv(d.gender),

@@ -98,13 +98,16 @@ class SupabaseApiClient {
                 }
                 val request = authHeaders(builder, prefer).build()
                 client.newCall(request).execute().use { response ->
+                    val respText = response.body?.string().orEmpty()
                     if (response.isSuccessful) {
                         preferredEndpoint = base
-                        return response.body?.string().orEmpty()
+                        return respText
                     }
-                    // Retry next gateway on 5xx / gateway errors; fail immediately on 4xx client errors
-                    if (response.code in 400..499) {
-                        error("HTTP ${response.code}: ${response.body?.string().orEmpty()}")
+                    // Fail immediately only on genuine PostgREST validation errors (400/409/422 JSON)
+                    // Fail over to next gateway on 401/403/404/5xx (e.g., blocked or misconfigured proxy)
+                    val isJsonValidation = response.code in setOf(400, 409, 422) && respText.trimStart().startsWith("{")
+                    if (isJsonValidation) {
+                        error("HTTP ${response.code}: $respText")
                     }
                     lastError = IOException("Gateway $base returned HTTP ${response.code}")
                 }
@@ -135,6 +138,7 @@ class SupabaseApiClient {
             val o: JsonObject = el.jsonObject
             Donor(
                 id = o["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                donorCode = o["donor_code"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 fullName = o["full_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 age = o["age"]?.jsonPrimitive?.intOrNull ?: 20,
                 gender = o["gender"]?.jsonPrimitive?.contentOrNull ?: "ကျား",
@@ -240,6 +244,7 @@ class SupabaseApiClient {
             val isUuid = donor.id.matches(Regex("^[0-9a-fA-F-]{36}$"))
             val payload = buildJsonObject {
                 if (isUuid) put("id", donor.id)
+                if (donor.donorCode.isNotBlank()) put("donor_code", donor.donorCode)
                 put("full_name", donor.fullName)
                 put("age", donor.age)
                 put("gender", donor.gender)

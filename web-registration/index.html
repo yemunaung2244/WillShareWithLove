@@ -34,24 +34,9 @@
           <input type="text" id="fullName" name="fullName" placeholder="ဥပမာ - ကိုအောင်မြတ်သူ" required />
         </div>
 
-        <div class="grid-2">
-          <div class="field">
-            <label for="age">အသက် (၁၈ - ၆၅ နှစ်) <span class="req">*</span></label>
-            <input type="number" id="age" name="age" min="18" max="65" placeholder="၂၅" required />
-          </div>
-          <div class="field">
-            <label for="weightLbs">ကိုယ်အလေးချိန် (ပေါင်)</label>
-            <input type="number" id="weightLbs" name="weightLbs" min="85" max="350" placeholder="၁၂၅" />
-          </div>
-        </div>
-
         <div class="field">
-          <label>ကျား / မ <span class="req">*</span></label>
-          <div class="choice-row" id="genderGroup">
-            <button type="button" class="choice-chip active" data-gender="ကျား">ကျား</button>
-            <button type="button" class="choice-chip" data-gender="မ">မ</button>
-            <button type="button" class="choice-chip" data-gender="အခြား">အခြား</button>
-          </div>
+          <label for="age">အသက် (၁၈ - ၆၅ နှစ်) <span class="req">*</span></label>
+          <input type="number" id="age" name="age" min="18" max="65" placeholder="၂၅" required />
         </div>
 
         <div class="field">
@@ -68,7 +53,7 @@
           </div>
         </div>
 
-        <div class="section-title">၂။ ဆက်သွယ်ရန်နှင့် နေရပ်လိပ်စာ</div>
+        <div class="section-title">၂။ ဆက်သွယ်ရန်နှင့် မြို့နယ်</div>
 
         <div class="field">
           <label for="phone">ဖုန်းနံပါတ် <span class="req">*</span></label>
@@ -78,11 +63,6 @@
         <div class="field">
           <label for="township">မြို့နယ် / နေရပ်ဒေသ <span class="req">*</span></label>
           <input type="text" id="township" name="township" placeholder="ဥပမာ - ကမာရွတ်မြို့နယ်" required />
-        </div>
-
-        <div class="field">
-          <label for="address">နေရပ်လိပ်စာ အပြည့်အစုံ <span class="req">*</span></label>
-          <textarea id="address" name="address" rows="2" placeholder="လမ်းအမည်၊ ရပ်ကွက်၊ မြို့နယ်" required></textarea>
         </div>
 
         <div class="section-title">၃။ သွေးလှူဒါန်းမှု မှတ်တမ်း</div>
@@ -96,11 +76,6 @@
             <label for="donationCount">သွေးလှူခဲ့သည့် အကြိမ်ရေ</label>
             <input type="number" id="donationCount" name="donationCount" min="0" max="200" value="0" />
           </div>
-        </div>
-
-        <div class="field">
-          <label for="healthNotes">အခြားမှတ်ချက် (ရှိပါက)</label>
-          <textarea id="healthNotes" name="healthNotes" rows="2" placeholder="ဥပမာ - ညနေပိုင်း ဖုန်းခေါ်နိုင်ပါသည်"></textarea>
         </div>
 
         <div class="consent-box">

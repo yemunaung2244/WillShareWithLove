@@ -131,6 +131,18 @@ fun BloodDonorMainScreen(viewModel: BloodDonorViewModel) {
                         onOpenDonorDetail = { donor -> selectedDetailDonorId = donor.id },
                         onChangeSingleStatus = viewModel::updateDonorStatus,
                         onAddDonor = { newDonor -> viewModel.addOrUpdateDonor(newDonor, isNew = true) },
+                        onEditDonor = { updated -> viewModel.addOrUpdateDonor(updated, isNew = false) },
+                        onDeleteDonor = viewModel::deleteDonor,
+                        onDonateToday = { donor, hospital, notes ->
+                            viewModel.recordDonation(
+                                donor = donor,
+                                donationDate = com.blooddonor.app.data.repository.BloodDonorRepository.nowDateString(),
+                                hospitalName = hospital,
+                                location = donor.township,
+                                units = 1,
+                                notes = notes
+                            )
+                        },
                         onExportFilteredCsv = viewModel::exportDonorsCsv
                     )
 

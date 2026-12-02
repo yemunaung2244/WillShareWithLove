@@ -113,7 +113,26 @@ fun ApprovalScreen(
                         ) {
                             BloodGroupBadge(bloodGroup = donor.bloodGroup)
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(donor.fullName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (donor.donorCode.isNotBlank()) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = donor.donorCode,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(donor.fullName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                }
                                 Text("${donor.age} နှစ် • ${donor.gender} • ${donor.phone}", fontSize = 13.sp, color = TextSecondary)
                                 Text("${donor.township} — ${donor.address}", fontSize = 12.sp, color = TextSecondary)
                             }

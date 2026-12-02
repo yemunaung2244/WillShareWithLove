@@ -1,7 +1,7 @@
 /**
  * Web-Based Blood Donor Registration Form (WillShareWithLove)
- * - Automatic Multi-Gateway Failover (Vercel -> Netlify -> Cloudflare -> Direct Supabase)
- * - Designed for Myanmar ISPs to work without a VPN.
+ * - Simplified donor fields (Name, Age, Blood Group, Phone, Township, Last Donation Date & Count)
+ * - Smart 4-Way Multi-Gateway Failover (Vercel -> Netlify -> Cloudflare -> Direct Supabase)
  */
 
 const WEB_CONFIG = {
@@ -34,7 +34,6 @@ function getOrderedEndpoints() {
   return unique;
 }
 
-let selectedGender = "ကျား";
 let selectedBloodGroup = "O+";
 
 function initOrgBrandingFromUrl() {
@@ -50,14 +49,6 @@ function initOrgBrandingFromUrl() {
 
 function bindChoiceChips() {
   if (typeof document === "undefined") return;
-
-  document.querySelectorAll("#genderGroup .choice-chip").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("#genderGroup .choice-chip").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      selectedGender = btn.dataset.gender;
-    });
-  });
 
   document.querySelectorAll("#bloodGroupGrid .blood-chip").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -79,8 +70,8 @@ function validateDonorPayload(data) {
   if (digits.length < 7) {
     return "မှန်ကန်သော ဖုန်းနံပါတ် ဖြည့်သွင်းပါ။";
   }
-  if (!data.township || !data.address) {
-    return "မြို့နယ်နှင့် နေရပ်လိပ်စာ ဖြည့်သွင်းပါ။";
+  if (!data.township || data.township.trim().length < 2) {
+    return "မြို့နယ် / နေရပ်ဒေသ ဖြည့်သွင်းပါ။";
   }
   if (!data.consent_accepted) {
     return "ကိုယ်ရေးအချက်အလက် သိမ်းဆည်းအသုံးပြုခွင့် သဘောတူညီချက်ကို အမှန်ခြစ်ပေးပါ။";
@@ -118,14 +109,20 @@ async function postToEndpoint(baseUrl, payload, timeoutMs = 8000) {
     }
 
     let detail = "";
+    let isPostgrestJsonError = false;
     try {
       const text = await res.text();
       const parsed = JSON.parse(text);
+      if (parsed && (parsed.code || parsed.message || parsed.hint)) {
+        isPostgrestJsonError = true;
+      }
       detail = parsed.message || parsed.error_description || text;
     } catch (_) {}
 
     const err = new Error(`Server Error (${res.status})${detail ? `: ${detail}` : ""}`);
     err.httpStatus = res.status;
+    err.isDatabaseValidationError =
+      isPostgrestJsonError && (res.status === 400 || res.status === 409 || res.status === 422);
     throw err;
   } finally {
     clearTimeout(timer);
@@ -145,11 +142,11 @@ async function submitDonorRecord(payload) {
       return await postToEndpoint(baseUrl, payload, 8000);
     } catch (err) {
       lastError = err;
-      // If it's a real 4xx database/validation error (not network/5xx), stop immediately
-      if (err.httpStatus && err.httpStatus >= 400 && err.httpStatus < 500) {
+      // Stop immediately only on genuine Supabase/PostgREST data validation errors (400/409/422)
+      // Fail over on 401/403/404/5xx/CORS/network/timeout so misconfigured or blocked gateways are bypassed!
+      if (err.isDatabaseValidationError) {
         throw err;
       }
-      // Otherwise automatically fail over to the next gateway!
     }
   }
 
@@ -175,18 +172,19 @@ function initFormHandler() {
     e.preventDefault();
     errorEl.hidden = true;
 
+    const township = document.getElementById("township").value.trim();
     const payload = {
       full_name: document.getElementById("fullName").value.trim(),
       age: parseInt(document.getElementById("age").value, 10),
-      gender: selectedGender,
+      gender: "အခြား",
       blood_group: selectedBloodGroup,
       phone: document.getElementById("phone").value.trim(),
-      township: document.getElementById("township").value.trim(),
-      address: document.getElementById("address").value.trim(),
-      weight_lbs: parseInt(document.getElementById("weightLbs").value, 10) || null,
+      township: township,
+      address: township,
+      weight_lbs: null,
       last_donation_date: document.getElementById("lastDonationDate").value || null,
       donation_count: parseInt(document.getElementById("donationCount").value, 10) || 0,
-      health_notes: document.getElementById("healthNotes").value.trim(),
+      health_notes: "",
       consent_accepted: document.getElementById("consentAccepted").checked,
       consent_accepted_at: new Date().toISOString(),
       status: "PENDING",

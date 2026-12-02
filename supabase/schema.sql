@@ -78,6 +78,41 @@ create index if not exists idx_donors_status on public.donors(status);
 create index if not exists idx_donors_phone on public.donors(phone);
 create index if not exists idx_donors_township on public.donors(township);
 
+-- Auto-incrementing Donor ID (BDV-0001, BDV-0002, ...)
+alter table public.donors add column if not exists donor_code text unique;
+create sequence if not exists public.donor_code_seq start with 1 increment by 1;
+
+create or replace function public.fn_assign_donor_code()
+returns trigger as $$
+begin
+    if new.donor_code is null or btrim(new.donor_code) = '' then
+        new.donor_code := 'BDV-' || lpad(nextval('public.donor_code_seq')::text, 4, '0');
+    end if;
+    return new;
+end;
+$$ language plpgsql;
+
+drop trigger if exists trg_assign_donor_code on public.donors;
+create trigger trg_assign_donor_code
+before insert on public.donors
+for each row execute function public.fn_assign_donor_code();
+
+-- Backfill BDV-0001, BDV-0002... for any existing donors without a code
+do $$
+declare
+    rec record;
+begin
+    for rec in
+        select id from public.donors
+        where donor_code is null or btrim(donor_code) = ''
+        order by created_at asc
+    loop
+        update public.donors
+        set donor_code = 'BDV-' || lpad(nextval('public.donor_code_seq')::text, 4, '0')
+        where id = rec.id;
+    end loop;
+end $$;
+
 create table if not exists public.donation_history (
     id uuid primary key default uuid_generate_v4(),
     donor_id uuid not null references public.donors(id) on delete cascade,

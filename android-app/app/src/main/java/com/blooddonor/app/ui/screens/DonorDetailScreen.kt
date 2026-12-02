@@ -82,9 +82,9 @@ fun DonorDetailScreen(
     var showDonationDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    val daysElapsed = BloodDonorRepository.daysSinceDonation(donor.lastDonationDate)
+    val remainingDays = BloodDonorRepository.remainingRecoveryDays(donor.lastDonationDate)
     val elapsedText = BloodDonorRepository.formatElapsedMm(donor.lastDonationDate)
-    val isIntervalReady = daysElapsed == null || daysElapsed >= 90
+    val isIntervalReady = remainingDays == 0L
 
     Scaffold(
         topBar = {
@@ -130,9 +130,23 @@ fun DonorDetailScreen(
                         ) {
                             BloodGroupBadge(bloodGroup = donor.bloodGroup, sizeDp = 58)
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (donor.donorCode.isNotBlank()) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = donor.donorCode,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
                                 Text(donor.fullName, style = MaterialTheme.typography.titleLarge)
                                 Text(
-                                    text = "${donor.age} နှစ် • ${donor.gender} • ${donor.weightLbs} ပေါင်",
+                                    text = "${donor.age} နှစ် • ${donor.township}",
                                     color = TextSecondary,
                                     fontSize = 13.sp
                                 )
@@ -198,12 +212,12 @@ fun DonorDetailScreen(
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
-                                    Text("နောက်ဆုံးလှူပြီး ကြာမြင့်ချိန်", fontSize = 11.sp, color = TextSecondary)
+                                    Text("၁၂၀ ရက် စစ်ဆေးမှု ($elapsedText)", fontSize = 11.sp, color = TextSecondary)
                                     Text(
-                                        text = elapsedText,
-                                        fontSize = 14.sp,
+                                        text = if (isIntervalReady) "လှူနိုင်သည်" else "မရသေးပါ ($remainingDays ရက်လိုသေးသည်)",
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isIntervalReady) Color(0xFF15803D) else Color(0xFFB45309)
+                                        color = if (isIntervalReady) Color(0xFF15803D) else Color(0xFFB91C1C)
                                     )
                                 }
                             }
@@ -211,9 +225,7 @@ fun DonorDetailScreen(
 
                         DetailRow("ဖုန်းနံပါတ်", donor.phone)
                         DetailRow("မြို့နယ်", donor.township)
-                        DetailRow("နေရပ်လိပ်စာ", donor.address.ifBlank { "-" })
                         DetailRow("နောက်ဆုံးလှူဒါန်းရက်စွဲ", donor.lastDonationDate ?: "မလှူဒါန်းရသေးပါ")
-                        DetailRow("ကျန်းမာရေးမှတ်ချက်", donor.healthNotes.ifBlank { "-" })
                         DetailRow("စာရင်းသွင်းနည်းလမ်း", if (donor.registeredVia == "WEB_LINK") "Web Link မှ" else "Admin App မှ")
                     }
                 }

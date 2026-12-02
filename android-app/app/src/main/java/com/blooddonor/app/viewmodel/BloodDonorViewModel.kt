@@ -66,6 +66,7 @@ data class BloodDonorUiState(
         get() = approvedDonors.filter { donor ->
             val q = searchQuery.trim()
             val matchesQuery = q.isEmpty() ||
+                donor.donorCode.contains(q, ignoreCase = true) ||
                 donor.fullName.contains(q, ignoreCase = true) ||
                 donor.phone.contains(q, ignoreCase = true) ||
                 donor.township.contains(q, ignoreCase = true) ||
@@ -75,12 +76,12 @@ data class BloodDonorUiState(
             val matchesTownship = selectedTownship == null || donor.township == selectedTownship
             val matchesStatus = selectedStatusFilter == null || donor.status == selectedStatusFilter
 
-            val days = BloodDonorRepository.daysSinceDonation(donor.lastDonationDate)
+            val remaining = BloodDonorRepository.remainingRecoveryDays(donor.lastDonationDate)
             val matchesDate = when (donationDateFilter) {
                 DonationDateFilter.ALL -> true
                 DonationDateFilter.NEVER_DONATED -> donor.lastDonationDate == null || donor.donationCount == 0
-                DonationDateFilter.ELIGIBLE_90_DAYS -> days == null || days >= 90
-                DonationDateFilter.RECENT_90_DAYS -> days != null && days < 90
+                DonationDateFilter.ELIGIBLE_90_DAYS -> remaining == 0L
+                DonationDateFilter.RECENT_90_DAYS -> remaining > 0L
             }
 
             matchesQuery && matchesBlood && matchesTownship && matchesStatus && matchesDate
@@ -126,7 +127,10 @@ class BloodDonorViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun loadInitialUiState(): BloodDonorUiState {
         val snap = repository.loadLocalState()
+        val savedId = repository.getSavedAdminId()
+        val restoredAdmin = savedId?.let { id -> snap.admins.firstOrNull { it.id == id && it.isActive } }
         return BloodDonorUiState(
+            currentAdmin = restoredAdmin,
             orgBranding = snap.orgBranding,
             donors = snap.donors,
             donations = snap.donations,
@@ -189,6 +193,7 @@ class BloodDonorViewModel(application: Application) : AndroidViewModel(applicati
                 _uiState.update { it.copy(loginError = msg) }
             }
             else -> {
+                repository.saveLoggedInAdminId(matched.id)
                 _uiState.update { it.copy(currentAdmin = matched, loginError = null) }
                 appendAudit("စနစ်ဝင်ရောက်ခြင်း", "ADMIN", matched.fullName, matched.role.labelMm)
                 persistState()
@@ -200,6 +205,7 @@ class BloodDonorViewModel(application: Application) : AndroidViewModel(applicati
     fun quickLoginDemo(role: AdminRole) {
         val matched = _uiState.value.admins.firstOrNull { it.role == role && it.isActive }
         if (matched != null) {
+            repository.saveLoggedInAdminId(matched.id)
             _uiState.update { it.copy(currentAdmin = matched, loginError = null) }
             appendAudit("စနစ်ဝင်ရောက်ခြင်း", "ADMIN", matched.fullName, matched.role.labelMm)
             persistState()
@@ -208,6 +214,7 @@ class BloodDonorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun logout() {
+        repository.clearLoggedInAdminId()
         _uiState.update { it.copy(currentAdmin = null, selectedDonorIds = emptySet()) }
     }
 
@@ -297,6 +304,15 @@ class BloodDonorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     // --- Donor CRUD & Approval ---
+    private fun generateNextDonorCode(existing: List<Donor>): String {
+        val maxNum = existing.mapNotNull { d ->
+            Regex("^BDV-(\\d+)$", RegexOption.IGNORE_CASE)
+                .find(d.donorCode.trim())
+                ?.groupValues?.getOrNull(1)?.toIntOrNull()
+        }.maxOrNull() ?: 0
+        return String.format(java.util.Locale.US, "BDV-%04d", maxNum + 1)
+    }
+
     fun findDuplicates(donor: Donor): List<Donor> =
         BloodDonorRepository.findDuplicates(donor, _uiState.value.donors)
 
@@ -304,6 +320,7 @@ class BloodDonorViewModel(application: Application) : AndroidViewModel(applicati
         val nextDonor = if (isNew) {
             donor.copy(
                 id = UUID.randomUUID().toString(),
+                donorCode = donor.donorCode.ifBlank { generateNextDonorCode(_uiState.value.donors) },
                 registeredAt = BloodDonorRepository.nowDateString()
             )
         } else donor
@@ -328,7 +345,12 @@ class BloodDonorViewModel(application: Application) : AndroidViewModel(applicati
 
     fun approveDonor(donor: Donor) {
         val adminName = _uiState.value.currentAdmin?.fullName ?: "Admin"
-        val approved = donor.copy(status = DonorStatus.APPROVED, approvedBy = adminName)
+        val assignedCode = donor.donorCode.ifBlank { generateNextDonorCode(_uiState.value.donors) }
+        val approved = donor.copy(
+            donorCode = assignedCode,
+            status = DonorStatus.APPROVED,
+            approvedBy = adminName
+        )
         _uiState.update { state ->
             state.copy(
                 donors = state.donors.map { if (it.id == donor.id) approved else it },
@@ -381,7 +403,7 @@ class BloodDonorViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch { repository.pushDonorToCloud(updated) }
     }
 
-    // --- Donation History ---
+    // --- Donation History (120-Day Recovery Rule Enforced) ---
     fun recordDonation(
         donor: Donor,
         donationDate: String,
@@ -390,6 +412,11 @@ class BloodDonorViewModel(application: Application) : AndroidViewModel(applicati
         units: Int,
         notes: String
     ) {
+        val remaining = BloodDonorRepository.remainingRecoveryDays(donor.lastDonationDate)
+        if (remaining > 0L) {
+            showMessage("${donor.fullName} သည် ရက်ပေါင်း ၁၂၀ မပြည့်သေးပါ ($remaining ရက်လိုသေးသည်)")
+            return
+        }
         val adminName = _uiState.value.currentAdmin?.fullName ?: "Admin"
         val record = DonationRecord(
             id = UUID.randomUUID().toString(),
