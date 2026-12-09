@@ -86,21 +86,67 @@ function validateDonorPayload(data) {
   return null;
 }
 
-async function postToEndpoint(baseUrl, payload, timeoutMs = 8000) {
-  const endpoint = `${baseUrl}/rest/v1/donors`;
-  const headers = {
-    apikey: WEB_CONFIG.CLOUD_HEADER,
-    "Content-Type": "application/json",
-    Prefer: "return=minimal",
-  };
-  if (WEB_CONFIG.CLOUD_HEADER.startsWith("eyJ")) {
-    headers.Authorization = `Bearer ${WEB_CONFIG.CLOUD_HEADER}`;
-  }
-
+async function postToEndpoint(baseUrl, payload, timeoutMs = 10000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
+    // Google Apps Script VPN-free gateway (CORS simple request via text/plain, no preflight)
+    if (baseUrl.includes("script.google.com")) {
+      const res = await fetch(baseUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          method: "POST",
+          path: "/rest/v1/donors",
+          prefer: "return=minimal",
+          payload,
+        }),
+        signal: controller.signal,
+      });
+
+      const text = await res.text();
+      let parsed = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch (_) {}
+
+      if (res.ok && parsed && parsed.ok) {
+        try {
+          localStorage.setItem("wswl_working_gateway", baseUrl);
+        } catch (_) {}
+        return { ok: true, gateway: baseUrl };
+      }
+
+      const status = (parsed && parsed.status) || res.status;
+      const innerBody = (parsed && parsed.body) || text;
+      let isPostgrestJsonError = false;
+      let detail = innerBody;
+      try {
+        const inner = JSON.parse(innerBody);
+        if (inner && (inner.code || inner.message || inner.hint)) {
+          isPostgrestJsonError = true;
+          detail = inner.message || inner.error_description || innerBody;
+        }
+      } catch (_) {}
+
+      const err = new Error(`Server Error (${status})${detail ? `: ${detail}` : ""}`);
+      err.httpStatus = status;
+      err.isDatabaseValidationError =
+        isPostgrestJsonError && (status === 400 || status === 409 || status === 422);
+      throw err;
+    }
+
+    const endpoint = `${baseUrl}/rest/v1/donors`;
+    const headers = {
+      apikey: WEB_CONFIG.CLOUD_HEADER,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+    };
+    if (WEB_CONFIG.CLOUD_HEADER.startsWith("eyJ")) {
+      headers.Authorization = `Bearer ${WEB_CONFIG.CLOUD_HEADER}`;
+    }
+
     const res = await fetch(endpoint, {
       method: "POST",
       headers,

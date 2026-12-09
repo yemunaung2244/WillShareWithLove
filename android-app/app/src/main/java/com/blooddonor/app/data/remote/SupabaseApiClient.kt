@@ -77,23 +77,73 @@ class SupabaseApiClient {
 
     /**
      * Executes an HTTP request across all configured gateways until one succeeds.
+     * Supports both standard PostgREST gateways and Google Apps Script (script.google.com) VPN-free proxy.
      * Remembers the fastest working gateway for subsequent requests.
      */
     private fun executeWithFailover(
         pathAndQuery: String,
         method: String = "GET",
         body: RequestBody? = null,
-        prefer: String = "return=representation"
+        prefer: String = "return=representation",
+        rawJsonBody: String? = null
     ): String {
         val endpoints = orderedEndpoints()
         var lastError: Throwable = IOException("No cloud endpoint configured")
+        val textPlainMediaType = "text/plain; charset=utf-8".toMediaType()
 
         for (base in endpoints) {
             try {
+                if (base.contains("script.google.com", ignoreCase = true)) {
+                    val request = if (method == "GET") {
+                        val encoded = java.net.URLEncoder.encode(pathAndQuery, "UTF-8")
+                        Request.Builder().url("$base?path=$encoded").get().build()
+                    } else {
+                        val envelope = buildJsonObject {
+                            put("method", method)
+                            put("path", pathAndQuery)
+                            put("prefer", prefer)
+                            if (rawJsonBody != null) put("payload", rawJsonBody)
+                        }.toString()
+                        Request.Builder()
+                            .url(base)
+                            .post(envelope.toRequestBody(textPlainMediaType))
+                            .build()
+                    }
+                    client.newCall(request).execute().use { response ->
+                        val respText = response.body?.string().orEmpty()
+                        if (!response.isSuccessful) {
+                            lastError = IOException("Google Script gateway HTTP ${response.code}")
+                            return@use
+                        }
+                        if (method == "GET") {
+                            if (respText.trimStart().startsWith("[")) {
+                                preferredEndpoint = base
+                                return respText
+                            }
+                            lastError = IOException("Google Script GET returned non-array: ${respText.take(120)}")
+                        } else {
+                            val obj = runCatching { json.parseToJsonElement(respText).jsonObject }.getOrNull()
+                            val ok = obj?.get("ok")?.jsonPrimitive?.contentOrNull == "true"
+                            val status = obj?.get("status")?.jsonPrimitive?.intOrNull ?: 500
+                            val innerBody = obj?.get("body")?.jsonPrimitive?.contentOrNull.orEmpty()
+                            if (ok) {
+                                preferredEndpoint = base
+                                return innerBody
+                            }
+                            val isJsonValidation = status in setOf(400, 409, 422) && innerBody.trimStart().startsWith("{")
+                            if (isJsonValidation) {
+                                error("HTTP $status: $innerBody")
+                            }
+                            lastError = IOException("Google Script POST failed HTTP $status")
+                        }
+                    }
+                    continue
+                }
+
                 val builder = Request.Builder().url("$base$pathAndQuery")
                 when (method) {
-                    "POST" -> builder.post(body ?: "".toRequestBody(jsonMediaType))
-                    "PATCH" -> builder.patch(body ?: "".toRequestBody(jsonMediaType))
+                    "POST" -> builder.post(body ?: (rawJsonBody ?: "").toRequestBody(jsonMediaType))
+                    "PATCH" -> builder.patch(body ?: (rawJsonBody ?: "").toRequestBody(jsonMediaType))
                     else -> builder.get()
                 }
                 val request = authHeaders(builder, prefer).build()
@@ -265,7 +315,8 @@ class SupabaseApiClient {
                 pathAndQuery = "/rest/v1/donors",
                 method = "POST",
                 body = payload.toRequestBody(jsonMediaType),
-                prefer = "resolution=merge-duplicates,return=minimal"
+                prefer = "resolution=merge-duplicates,return=minimal",
+                rawJsonBody = payload
             )
             Unit
         }
@@ -281,7 +332,8 @@ class SupabaseApiClient {
                 pathAndQuery = "/rest/v1/donors?id=eq.$donorId",
                 method = "PATCH",
                 body = payload.toRequestBody(jsonMediaType),
-                prefer = "return=minimal"
+                prefer = "return=minimal",
+                rawJsonBody = payload
             )
             Unit
         }
@@ -305,7 +357,8 @@ class SupabaseApiClient {
                 pathAndQuery = "/rest/v1/donation_history",
                 method = "POST",
                 body = payload.toRequestBody(jsonMediaType),
-                prefer = "return=minimal"
+                prefer = "return=minimal",
+                rawJsonBody = payload
             )
             Unit
         }
@@ -338,7 +391,8 @@ class SupabaseApiClient {
                 pathAndQuery = "/rest/v1/emergency_requests",
                 method = "POST",
                 body = payload.toRequestBody(jsonMediaType),
-                prefer = "resolution=merge-duplicates,return=minimal"
+                prefer = "resolution=merge-duplicates,return=minimal",
+                rawJsonBody = payload
             )
             Unit
         }
@@ -359,7 +413,8 @@ class SupabaseApiClient {
                 pathAndQuery = "/rest/v1/audit_logs",
                 method = "POST",
                 body = payload.toRequestBody(jsonMediaType),
-                prefer = "return=minimal"
+                prefer = "return=minimal",
+                rawJsonBody = payload
             )
             Unit
         }
