@@ -189,7 +189,7 @@ fun DashboardScreen(
                                     if (registrationLink.isNotBlank()) {
                                         shareText(
                                             context = context,
-                                            title = "သွေးလှူရှင်စာရင်းပေးသွင်းရန် Link",
+                                            title = "သွေးအလှူရှင် စာရင်းသွင်းရန် Link",
                                             text = "${state.orgBranding.orgName} (${AppConfig.APP_NAME})\nသွေးလှူရှင်အဖြစ် စာရင်းပေးသွင်းရန် (App ထည့်ရန်မလိုပါ):\n$registrationLink"
                                         )
                                     } else {
@@ -205,7 +205,7 @@ fun DashboardScreen(
                             ) {
                                 Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("သွေးလှူရှင် Link မျှဝေရန်", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("သွေးအလှူရှင် Link မျှဝေရန်", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         } else {
                             Surface(
@@ -234,7 +234,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     KpiCard(
-                        title = "စုစုပေါင်း သွေးလှူရှင်",
+                        title = "စုစုပေါင်း သွေးအလှူရှင်",
                         value = "${state.approvedDonors.size}",
                         icon = Icons.Rounded.Groups,
                         accent = Color(0xFF2563EB),
@@ -379,7 +379,7 @@ fun DashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     SectionHeader(
-                        title = "သွေးလှူဒါန်းမှု မှတ်တမ်းဂရပ်",
+                        title = "သွေးလှူဒါန်းမှု မှတ်တမ်း Graph",
                         trailing = {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FilterChip(

@@ -17,3 +17,6 @@ android-app/wrapper/
 *.iml
 *.apk
 *.aab
+
+# Local Netlify folder
+.netlify

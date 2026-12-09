@@ -5,6 +5,7 @@
  */
 
 const WEB_CONFIG = {
+  PAGES_GATEWAY_URL: "https://willsharewithlove.pages.dev",
   VERCEL_GATEWAY_URL: "https://vercel-gateway-seven-delta.vercel.app",
   NETLIFY_GATEWAY_URL: "https://whimsical-liger-be48bb.netlify.app",
   CLOUDFLARE_GATEWAY_URL: "https://willsharewithlove-supabase-gateway.astrok-pro-mobile.workers.dev",
@@ -13,16 +14,22 @@ const WEB_CONFIG = {
 };
 
 function getOrderedEndpoints() {
-  const list = [
+  const list = [];
+
+  // When hosted on Cloudflare Pages (*.pages.dev), use same-origin /rest/v1/* first (zero CORS, VPN-free)
+  if (typeof window !== "undefined" && window.location && /\.pages\.dev$/i.test(window.location.hostname)) {
+    list.push(window.location.origin);
+  }
+
+  list.push(
+    WEB_CONFIG.PAGES_GATEWAY_URL,
     WEB_CONFIG.VERCEL_GATEWAY_URL,
     WEB_CONFIG.NETLIFY_GATEWAY_URL,
     WEB_CONFIG.CLOUDFLARE_GATEWAY_URL,
-    WEB_CONFIG.DIRECT_SUPABASE_URL,
-  ]
-    .map((u) => (u || "").trim().replace(/\/$/, ""))
-    .filter(Boolean);
+    WEB_CONFIG.DIRECT_SUPABASE_URL
+  );
 
-  const unique = [...new Set(list)];
+  const unique = [...new Set(list.map((u) => (u || "").trim().replace(/\/$/, "")).filter(Boolean))];
   try {
     const saved = localStorage.getItem("wswl_working_gateway");
     if (saved && unique.includes(saved)) {
