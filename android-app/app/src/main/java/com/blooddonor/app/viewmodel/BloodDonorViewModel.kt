@@ -610,7 +610,7 @@ class BloodDonorViewModel(application: Application) : AndroidViewModel(applicati
                 val bundle = result.getOrNull()!!
                 _uiState.update { state ->
                     state.copy(
-                        donors = if (bundle.donors.isNotEmpty()) bundle.donors else state.donors,
+                        donors = bundle.donors,
                         donations = if (bundle.donations.isNotEmpty()) bundle.donations else state.donations,
                         emergencyRequests = if (bundle.emergencyRequests.isNotEmpty()) bundle.emergencyRequests else state.emergencyRequests,
                         auditLogs = if (bundle.auditLogs.isNotEmpty()) bundle.auditLogs else state.auditLogs,
