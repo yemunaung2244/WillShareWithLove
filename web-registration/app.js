@@ -1,44 +1,29 @@
 /**
  * Web-Based Blood Donor Registration Form (WillShareWithLove)
  * - Simplified donor fields (Name, Age, Blood Group, Phone, Township, Last Donation Date & Count)
- * - Smart 4-Way Multi-Gateway Failover (Vercel -> Netlify -> Cloudflare -> Direct Supabase)
+ * - Google Apps Script gateway with Netlify and direct Supabase fallbacks
  */
 
 const WEB_CONFIG = {
-  PAGES_GATEWAY_URL: "https://willsharewithlove.pages.dev",
-  VERCEL_GATEWAY_URL: "https://vercel-gateway-seven-delta.vercel.app",
+  GOOGLE_SCRIPT_GATEWAY_URL: "https://script.google.com/macros/s/AKfycby3Q1hENRl65Sbyowa23zIUmEKyd0V2I96s9b9huHIGQvKZ85mBSJtQe3tqvUl_ULQLuQ/exec",
   NETLIFY_GATEWAY_URL: "https://whimsical-liger-be48bb.netlify.app",
-  CLOUDFLARE_GATEWAY_URL: "https://willsharewithlove-supabase-gateway.astrok-pro-mobile.workers.dev",
   DIRECT_SUPABASE_URL: "https://jmumudxjghkmwemihlox.supabase.co",
   CLOUD_HEADER: "sb_publishable_Pi2lvpUgXmXRsQTfPc3gHA_owa19Fze",
 };
 
 function getOrderedEndpoints() {
-  const list = [];
+  const primary = WEB_CONFIG.GOOGLE_SCRIPT_GATEWAY_URL;
+  const fallbacks = [WEB_CONFIG.NETLIFY_GATEWAY_URL, WEB_CONFIG.DIRECT_SUPABASE_URL];
 
-  // When hosted on Cloudflare Pages (*.pages.dev), use same-origin /rest/v1/* first (zero CORS, VPN-free)
-  if (typeof window !== "undefined" && window.location && /\.pages\.dev$/i.test(window.location.hostname)) {
-    list.push(window.location.origin);
-  }
-
-  list.push(
-    WEB_CONFIG.PAGES_GATEWAY_URL,
-    WEB_CONFIG.VERCEL_GATEWAY_URL,
-    WEB_CONFIG.NETLIFY_GATEWAY_URL,
-    WEB_CONFIG.CLOUDFLARE_GATEWAY_URL,
-    WEB_CONFIG.DIRECT_SUPABASE_URL
-  );
-
-  const unique = [...new Set(list.map((u) => (u || "").trim().replace(/\/$/, "")).filter(Boolean))];
   try {
     const saved = localStorage.getItem("wswl_working_gateway");
-    if (saved && unique.includes(saved)) {
-      return [saved, ...unique.filter((u) => u !== saved)];
+    if (fallbacks.includes(saved)) {
+      return [primary, saved, ...fallbacks.filter((url) => url !== saved)];
     }
   } catch (_) {
     // ignore storage errors
   }
-  return unique;
+  return [primary, ...fallbacks];
 }
 
 let selectedBloodGroup = "O+";

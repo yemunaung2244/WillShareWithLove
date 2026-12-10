@@ -39,8 +39,7 @@ data class CloudSyncBundle(
 
 /**
  * Full 2-way PostgREST client with Automatic Multi-Gateway Failover
- * (Vercel -> Netlify -> Cloudflare Worker -> Direct Supabase)
- * so Myanmar users connect seamlessly without a VPN across all ISPs.
+ * with Google Apps Script as the primary gateway.
  */
 class SupabaseApiClient {
 
@@ -58,9 +57,10 @@ class SupabaseApiClient {
 
     private fun orderedEndpoints(): List<String> {
         val all = AppConfig.CLOUD_ENDPOINTS
-        val pref = preferredEndpoint
-        return if (pref != null && pref in all) {
-            listOf(pref) + all.filterNot { it == pref }
+        val primary = AppConfig.GOOGLE_SCRIPT_GATEWAY_URL
+        val preferred = preferredEndpoint
+        return if (preferred != null && preferred != primary && preferred in all) {
+            listOf(primary, preferred) + all.filterNot { it == primary || it == preferred }
         } else all
     }
 
@@ -78,7 +78,7 @@ class SupabaseApiClient {
     /**
      * Executes an HTTP request across all configured gateways until one succeeds.
      * Supports both standard PostgREST gateways and Google Apps Script (script.google.com) VPN-free proxy.
-     * Remembers the fastest working gateway for subsequent requests.
+     * Remembers the last working fallback for subsequent requests.
      */
     private fun executeWithFailover(
         pathAndQuery: String,
